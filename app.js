@@ -273,23 +273,43 @@ function initStudentPage() {
         const sessionKey = `indica_pro_logged_access_${userState.email}`;
         if (sessionStorage.getItem(sessionKey)) return;
 
-        try {
-            const formData = new URLSearchParams();
-            formData.append("action", "registro_acesso");
-            formData.append("aluno", userState.name);
-            formData.append("emailAluno", userState.email);
-            formData.append("tipoEvento", tipoEvento);
+        // Função que realiza o envio para a planilha
+        const executeLog = () => {
+            if (sessionStorage.getItem(sessionKey)) return;
+            sessionStorage.setItem(sessionKey, "true");
 
-            fetch(WEB_APP_URL, {
-                method: 'POST',
-                mode: 'no-cors',
-                body: formData
-            }).then(() => {
-                sessionStorage.setItem(sessionKey, "true");
-            }).catch(err => console.error("Erro silencioso ao registrar acesso:", err));
-        } catch (e) {
-            console.error("Erro no registro de acesso:", e);
+            try {
+                const formData = new URLSearchParams();
+                formData.append("action", "registro_acesso");
+                formData.append("aluno", userState.name);
+                formData.append("emailAluno", userState.email);
+                formData.append("tipoEvento", tipoEvento);
+
+                fetch(WEB_APP_URL, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    body: formData
+                }).catch(err => console.error("Erro silencioso ao registrar acesso:", err));
+            } catch (e) {
+                console.error("Erro no registro de acesso:", e);
+            }
+        };
+
+        // Se a página estiver em segundo plano (aba dormindo, preload ou minimizada),
+        // NÃO registra nada até que o aluno realmente traga a aba para a frente e olhe para ela.
+        if (document.visibilityState === 'hidden') {
+            const onVisible = () => {
+                if (document.visibilityState === 'visible') {
+                    document.removeEventListener('visibilitychange', onVisible);
+                    setTimeout(executeLog, 1500); // Aguarda 1.5s de permanência ativa
+                }
+            };
+            document.addEventListener('visibilitychange', onVisible);
+            return;
         }
+
+        // Se a página já está visível (aberta ativamente), aguarda 1.5s de permanência para confirmar o acesso
+        setTimeout(executeLog, 1500);
     }
 
     if (authModal && (!userState.email || userState.name === "Aluno" || !userState.name)) {
